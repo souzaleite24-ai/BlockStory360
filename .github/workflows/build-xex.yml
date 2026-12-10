@@ -5,7 +5,8 @@ on:
     branches: ["main"]
     paths:
       - ".github/workflows/build-xex.yml"
-      - "README.md"\n      - "xex/voxel/**"
+      - "README.md"
+      - "xex/voxel/**"
 jobs:
   build-xex:
     runs-on: ubuntu-24.04
@@ -27,7 +28,12 @@ jobs:
         run: |
           git clone https://github.com/xenosworks/xsdk.git "$HOME/xsdk"
           git -C "$HOME/xsdk" checkout 9e6de98f6b5d737bce0fecd2864edae94bdd2637
-      - name: Install BlockStory360 voxel title into XSDK sample target\n        run: |\n          cp "$GITHUB_WORKSPACE/xex/voxel/main.c" "$HOME/xsdk/samples/cube/main.c"\n          cp "$GITHUB_WORKSPACE/xex/voxel/terrain.vert" "$HOME/xsdk/samples/cube/cube.vert"\n          cp "$GITHUB_WORKSPACE/xex/voxel/terrain.frag" "$HOME/xsdk/samples/cube/cube.frag"\n      - name: Build XSDK PowerPC toolchain
+      - name: Install BlockStory360 voxel title into XSDK sample target
+        run: |
+          cp "$GITHUB_WORKSPACE/xex/voxel/main.c" "$HOME/xsdk/samples/cube/main.c"
+          cp "$GITHUB_WORKSPACE/xex/voxel/terrain.vert" "$HOME/xsdk/samples/cube/cube.vert"
+          cp "$GITHUB_WORKSPACE/xex/voxel/terrain.frag" "$HOME/xsdk/samples/cube/cube.frag"
+      - name: Build XSDK PowerPC toolchain
         run: |
           cd "$HOME/xsdk"
           PREFIX="$HOME/xsdk-gcc" WORK="$HOME/xsdk-gcc-work" JOBS=2 bash tools/toolchain/build.sh
