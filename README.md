@@ -10,7 +10,7 @@ Primeiro núcleo homebrew para Xbox 360 RGH/JTAG, baseado em LibXenon. Este repo
 - [ ] Teste 3D Xenos: cubo com buffers de vértices/índices, shaders e rotação; compilação em validação
 - [x] Pipeline GitHub Actions para compilar `blockstory360.elf32`
 - [x] Documentação das descobertas da análise IL2CPP v107–v119
-- [ ] Mundo de blocos com malha/chunks; o cubo atual é apenas um teste da GPU
+- [x] Primeiro terreno voxel nativo (grade 6×6) no alvo XEX; ainda é um protótipo gráfico, sem gameplay
 - [ ] Movimento do personagem e câmera
 - [ ] Decodificação dos 55 callsites sem referência
 - [ ] Confirmação de receptor/interfaceType e identificação de thunks
@@ -19,7 +19,7 @@ Primeiro núcleo homebrew para Xbox 360 RGH/JTAG, baseado em LibXenon. Este repo
 
 ## Compilar
 
-O workflow `Build LibXenon` gera `blockstory360.elf32` para iniciar pelo XeLL. O workflow `Build XEX 3D test` usa o XSDK para produzir `default.xex`, um teste 3D independente com cubo texturizado, para iniciar pelo Aurora/FSD em console RGH/JTAG. Esse XEX é um teste de compatibilidade gráfica e inicialização, não uma conversão automática do ELF LibXenon nem o jogo Block Story.
+O workflow `Build LibXenon` gera `blockstory360.elf32` para iniciar pelo XeLL. O workflow `Build XEX 3D test` usa o XSDK para compilar o código próprio em `xex/voxel/` e produzir `default.xex`, um protótipo de terreno voxel 6×6 com rotação pelo analógico esquerdo, para iniciar pelo Aurora/FSD em console RGH/JTAG. O XEX ainda não contém o jogo Block Story original, personagens, física, chunks expansíveis ou sistemas IL2CPP; é o primeiro passo de um runtime nativo.
 
 ## Executar no console
 
