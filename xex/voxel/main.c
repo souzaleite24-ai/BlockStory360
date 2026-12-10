@@ -72,8 +72,10 @@ static bool build_region_mesh(Terrain *t,int center_x,int center_z) {
   uint32_t vc=0,ic=0;
   for(int z=0;z<REGION_CELLS;z++) for(int x=0;x<REGION_CELLS;x++) {
     int wx=start_x+x, wz=start_z+z;
-    if(wx<0) wx=0; if(wx>=WORLD_METERS) wx=WORLD_METERS-1;
-    if(wz<0) wz=0; if(wz>=WORLD_METERS) wz=WORLD_METERS-1;
+    if(wx<0) wx=0;
+    if(wx>=WORLD_METERS) wx=WORLD_METERS-1;
+    if(wz<0) wz=0;
+    if(wz>=WORLD_METERS) wz=WORLD_METERS-1;
     heights[z][x]=terrain_height(wx,wz,&oceans[z][x]);
   }
   for(int z=0;z<REGION_CELLS;z++) for(int x=0;x<REGION_CELLS;x++) {
