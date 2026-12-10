@@ -1,0 +1,26 @@
+name: Build LibXenon
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build ELF32 with LibXenon container
+        run: |
+          docker run --rm -v "$PWD:/app" -w /app free60/libxenon:latest make
+      - name: Verify output
+        run: |
+          test -s blockstory360.elf32
+          file blockstory360.elf32
+      - name: Upload Xbox 360 homebrew ELF
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlockStory360-LibXenon-ELF32
+          path: blockstory360.elf32
+          if-no-files-found: error
