@@ -5,7 +5,7 @@ on:
     branches: ["main"]
     paths:
       - ".github/workflows/build-xex.yml"
-      - "README.md"
+      - "README.md"\n      - "xex/voxel/**"
 jobs:
   build-xex:
     runs-on: ubuntu-24.04
