@@ -19,11 +19,11 @@ Primeiro núcleo homebrew para Xbox 360 RGH/JTAG, baseado em LibXenon. Este repo
 
 ## Compilar
 
-O workflow `Build LibXenon` usa a imagem `free60/libxenon:latest` e o Makefile oficial no estilo dos exemplos Free60. O primeiro artefato validado é `blockstory360.elf32`. O marco gráfico seguinte usa o exemplo 3D Xenos da Free60 como base técnica; ainda depende de compilação e teste no console.
+O workflow `Build LibXenon` gera `blockstory360.elf32` para iniciar pelo XeLL. O workflow `Build XEX 3D test` usa o XSDK para produzir `default.xex`, um teste 3D independente com cubo texturizado, para iniciar pelo Aurora/FSD em console RGH/JTAG. Esse XEX é um teste de compatibilidade gráfica e inicialização, não uma conversão automática do ELF LibXenon nem o jogo Block Story.
 
 ## Executar no console
 
-A rota documentada pelos exemplos Free60 é XeLL Reloaded: copie o ELF32 para a raiz de um USB FAT32 com o nome `xenon.elf` e inicialize pelo XeLL. Este primeiro alvo não é um `default.xex`; a geração de XEX exige uma etapa/ferramenta de empacotamento separada e validação específica.
+Para o ELF32 LibXenon, use XeLL Reloaded e o nome `xenon.elf` na raiz do USB FAT32. Para o teste XEX, extraia o artefato `BlockStory360-XEX-3D-Test` e coloque `default.xex` em uma pasta no HDD/USB do Xbox; abra pelo Aurora/FSD. O XEX só será considerado pronto depois que o workflow validar o formato e o teste for executado no console.
 
 ## Pesquisa do Block Story
 
