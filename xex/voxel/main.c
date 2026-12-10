@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
-#include "terrain_shaders.h"
+#include "cube_shaders.h"
 #include "xsdk/gpu.h"
 #include "xsdk/kernel.h"
 #include "xsdk/log.h"
@@ -31,7 +31,7 @@ typedef struct {
   XsdkShader vs, ps;
   XsdkDepthStencilState depth;
   volatile uint32_t *vertices, *indices;
-  uint32_t index_count;
+  uint32_t index_count, vertex_bytes;
 } Terrain;
 
 static void write_gpu(volatile uint32_t *dst,const void *src,uint32_t bytes) {
@@ -69,9 +69,9 @@ static bool make_terrain(Terrain *t) {
   if(!t->vertices||!t->indices) return false;
   write_gpu(t->vertices,vertices,vc*STRIDE);
   write_gpu(t->indices,indices,ic*2);
-  t->index_count=ic;
-  NTSTATUS s=xsdk_shader_load(&t->vs,terrain_vert.container,terrain_vert.container_bytes);
-  if(NT_SUCCESS(s)) s=xsdk_shader_load(&t->ps,terrain_frag.container,terrain_frag.container_bytes);
+  t->index_count=ic; t->vertex_bytes=vc*STRIDE;
+  NTSTATUS s=xsdk_shader_load(&t->vs,cube_vert.container,cube_vert.container_bytes);
+  if(NT_SUCCESS(s)) s=xsdk_shader_load(&t->ps,cube_frag.container,cube_frag.container_bytes);
   static const XsdkVertexElement layout[]={
     {.usage=XSDK_USAGE_POSITION,.format=XSDK_VERTEX_FLOAT3,.offset_bytes=0},
     {.usage=XSDK_USAGE_COLOR,.format=XSDK_VERTEX_FLOAT3,.offset_bytes=12},
@@ -104,10 +104,10 @@ static Matrix view_projection(float angle,float aspect) {
 static void draw(Terrain *t,const Matrix *m,uint32_t address,uint32_t w,uint32_t h) {
   xsdk_gpu_set_target(w,h); xsdk_gpu_set_depth_stencil(&t->depth);
   xsdk_gpu_set_shaders(&t->vs,&t->ps);
-  xsdk_built_shader_set_literals(&terrain_vert);
-  xsdk_built_shader_set_literals(&terrain_frag);
-  xsdk_gpu_set_vertex_constants(TERRAIN_VERT_PUSH,m->m,TERRAIN_VERT_PUSH_REGISTERS);
-  xsdk_gpu_set_vertices(0,xsdk_gpu_address(t->vertices),MAX_VERTICES*STRIDE);
+  xsdk_built_shader_set_literals(&cube_vert);
+  xsdk_built_shader_set_literals(&cube_frag);
+  xsdk_gpu_set_vertex_constants(CUBE_VERT_PUSH,m->m,CUBE_VERT_PUSH_REGISTERS);
+  xsdk_gpu_set_vertices(0,xsdk_gpu_address(t->vertices),t->vertex_bytes);
   xsdk_gpu_draw_indexed(XSDK_PRIMITIVE_TRIANGLE_LIST,xsdk_gpu_address(t->indices),t->index_count,false);
   xsdk_gpu_resolve(address,w,h,CLEAR_ARGB);
 }
