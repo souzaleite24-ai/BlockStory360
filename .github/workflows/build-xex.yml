@@ -1,0 +1,66 @@
+name: Build XEX 3D test
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/build-xex.yml"
+      - "README.md"
+jobs:
+  build-xex:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev curl xz-utils patch python3 cmake ninja-build git
+      - name: Checkout BlockStory360
+        uses: actions/checkout@v4
+      - name: Cache XSDK toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/xsdk-gcc
+            ~/xsdk-gcc-work
+          key: xsdk-gcc-15.3-binutils-2.47-newlib-4.6-2026-12
+      - name: Checkout pinned XSDK
+        run: |
+          git clone https://github.com/xenosworks/xsdk.git "$HOME/xsdk"
+          git -C "$HOME/xsdk" checkout 9e6de98f6b5d737bce0fecd2864edae94bdd2637
+      - name: Build XSDK PowerPC toolchain
+        run: |
+          cd "$HOME/xsdk"
+          PREFIX="$HOME/xsdk-gcc" WORK="$HOME/xsdk-gcc-work" JOBS=2 tools/toolchain/build.sh
+      - name: Build shader compiler
+        run: |
+          git clone --depth 1 --branch xenon https://github.com/xenosworks/glslang-xenon.git "$HOME/glslang-xenon"
+          cd "$HOME/glslang-xenon"
+          python3 update_glslang_sources.py
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_OPT=ON -DSPIRV_SKIP_EXECUTABLES=ON -DGLSLANG_TESTS=OFF
+          cmake --build build --parallel 2
+          cp build/StandAlone/glslang "$HOME/xsdk-gcc/bin/glslang"
+      - name: Build XSDK and 3D cube title
+        run: |
+          cd "$HOME/xsdk"
+          make -j2
+          make -j2 samples
+          test -s build/samples/cube/cube.xex
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp build/samples/cube/cube.xex "$GITHUB_WORKSPACE/dist/default.xex"
+      - name: Verify XEX2 output
+        run: |
+          test -s dist/default.xex
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("dist/default.xex")
+          data = p.read_bytes()
+          assert data[:4] == b"XEX2", f"Invalid XEX magic: {data[:4]!r}"
+          print(f"Verified XEX2: {p}, {len(data)} bytes")
+          PY
+          file dist/default.xex
+      - name: Upload default.xex
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlockStory360-XEX-3D-Test
+          path: dist/default.xex
+          if-no-files-found: error
