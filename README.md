@@ -31,3 +31,6 @@ Consulte `docs/REVERSE_ENGINEERING_STATUS.md`. Os bin√°rios Android originais s√
 
 - LibXenon: https://github.com/Free60Project/libxenon
 - Exemplos oficiais: https://github.com/Free60Project/xenon-examples
+
+
+Build environment: GitHub Actions sets `DEVKITXENON=/usr/local/xenon` and adds the LibXenon toolchain directories to `PATH` before invoking `make`.
