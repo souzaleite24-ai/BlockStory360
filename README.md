@@ -6,9 +6,11 @@ Primeiro núcleo homebrew para Xbox 360 RGH/JTAG, baseado em LibXenon. Este repo
 
 - [x] Repositório e estrutura inicial
 - [x] Aplicação mínima LibXenon: inicialização de vídeo/console e polling USB do controle
+- [x] Primeira compilação ELF32 validada no GitHub Actions (Build #3)
+- [ ] Teste 3D Xenos: cubo com buffers de vértices/índices, shaders e rotação; compilação em validação
 - [x] Pipeline GitHub Actions para compilar `blockstory360.elf32`
 - [x] Documentação das descobertas da análise IL2CPP v107–v119
-- [ ] Renderização 3D e mundo de blocos
+- [ ] Mundo de blocos com malha/chunks; o cubo atual é apenas um teste da GPU
 - [ ] Movimento do personagem e câmera
 - [ ] Decodificação dos 55 callsites sem referência
 - [ ] Confirmação de receptor/interfaceType e identificação de thunks
@@ -17,7 +19,7 @@ Primeiro núcleo homebrew para Xbox 360 RGH/JTAG, baseado em LibXenon. Este repo
 
 ## Compilar
 
-O workflow `Build LibXenon` usa a imagem `free60/libxenon:latest` e o Makefile oficial no estilo dos exemplos Free60. O artefato inicial é `blockstory360.elf32`.
+O workflow `Build LibXenon` usa a imagem `free60/libxenon:latest` e o Makefile oficial no estilo dos exemplos Free60. O primeiro artefato validado é `blockstory360.elf32`. O marco gráfico seguinte usa o exemplo 3D Xenos da Free60 como base técnica; ainda depende de compilação e teste no console.
 
 ## Executar no console
 
