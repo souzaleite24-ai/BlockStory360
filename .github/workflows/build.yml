@@ -13,7 +13,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Build ELF32 with LibXenon container
         run: |
-          docker run --rm -v "$PWD:/app" -w /app free60/libxenon:latest make
+          docker run --rm -v "$PWD:/app" -w /app free60/libxenon:latest sh -lc 'export DEVKITXENON=/usr/local/xenon; export PATH="$PATH:$DEVKITXENON/bin:$DEVKITXENON/usr/bin"; make'
       - name: Verify output
         run: |
           test -s blockstory360.elf32
