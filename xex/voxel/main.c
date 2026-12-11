@@ -144,13 +144,14 @@ static Matrix multiply(const Matrix *a,const Matrix *b) {
   }
   return r;
 }
-static Matrix view_projection(float angle,float pitch,float aspect,float player_x,float player_z,float jump_height,bool crouched) {
+static Matrix view_projection(float angle,float pitch,float aspect,float player_x,float player_z,float jump_height,bool crouched,bool first_person) {
   const float cp=cosf(pitch),sp=sinf(pitch),cy=cosf(angle),sy=sinf(angle);
   const Matrix proj={{1.30f/aspect,0,0,0, 0,1.30f,0,0, 0,0,-1.0002f,-1, 0,0,-0.20002f,0}};
   const Matrix rx={{1,0,0,0, 0,cp,sp,0, 0,-sp,cp,0, 0,0,0,1}};
   const Matrix ry={{cy,0,-sy,0, 0,1,0,0, sy,0,cy,0, 0,0,0,1}};
-  const float camera_height=crouched? -25.5f : -28.0f;
-  const Matrix tr={{1,0,0,0, 0,1,0,0, 0,0,1,0, -player_x,camera_height+jump_height,-150.0f-player_z,1}};
+  const float camera_height=first_person?(crouched?-5.0f:-7.0f):(crouched?-10.0f:-13.0f);
+  const float camera_distance=first_person?2.0f:18.0f;
+  const Matrix tr={{1,0,0,0, 0,1,0,0, 0,0,1,0, -player_x,camera_height+jump_height,-camera_distance-player_z,1}};
   const Matrix r=multiply(&rx,&ry), placed=multiply(&tr,&r);
   return multiply(&proj,&placed);
 }
@@ -187,7 +188,7 @@ static double time_seconds(void) {
 }
 
 int main(void) {
-  xsdk_log_write("BlockStory360: left stick move, right stick look, A jump, left stick click sprint, B crouch, Back exits");
+  xsdk_log_write("BlockStory360: left stick move, right stick look, A jump, left stick click sprint, B crouch, Y camera first/third person, Back exits");
   (void)xsdk_splash_show(1200);
   NTSTATUS s=xsdk_gpu_open();
   if(!NT_SUCCESS(s)) { xsdk_log_write("gpu_open failed: %08X",(unsigned)s); return 1; }
@@ -200,7 +201,7 @@ int main(void) {
   if(!NT_SUCCESS(s)) { xsdk_log_write("present_open failed: %08X",(unsigned)s); return 1; }
   float angle=0.0f, pitch=0.62f, player_x=0.0f, player_z=0.0f;
   float jump_height=0.0f, jump_velocity=0.0f;
-  bool crouched=false, jump_was_pressed=false, crouch_was_pressed=false;
+  bool crouched=false, first_person=false, jump_was_pressed=false, crouch_was_pressed=false, camera_was_pressed=false;
   int center_x=125, center_z=125;
   double previous_time=time_seconds();
   for(;;) {
@@ -220,6 +221,9 @@ int main(void) {
       pitch+=ry*0.018f;
       if(pitch<0.20f) pitch=0.20f;
       if(pitch>1.15f) pitch=1.15f;
+      const bool camera_pressed=(input.gamepad.buttons&INPUT_GAMEPAD_Y)!=0;
+      if(camera_pressed&&!camera_was_pressed) first_person=!first_person;
+      camera_was_pressed=camera_pressed;
       const bool crouch_pressed=(input.gamepad.buttons&INPUT_GAMEPAD_B)!=0;
       if(crouch_pressed&&!crouch_was_pressed) {
         crouched=!crouched;
@@ -251,7 +255,7 @@ int main(void) {
       }
     }
     uint32_t address=0; s=xsdk_present_begin(&address,5000); if(!NT_SUCCESS(s)) break;
-    Matrix m=view_projection(angle,pitch,(float)w/(float)h,player_x,player_z,jump_height,crouched);
+    Matrix m=view_projection(angle,pitch,(float)w/(float)h,player_x,player_z,jump_height,crouched,first_person);
     draw(&terrain,&sky,&m,address,w,h); xsdk_present_end();
   }
   xsdk_present_close(); xsdk_gpu_free(sky.indices); xsdk_gpu_free(sky.vertices); xsdk_gpu_free(terrain.indices); xsdk_gpu_free(terrain.vertices);
