@@ -215,8 +215,10 @@ int main(void) {
       if(shift_x||shift_z) {
         center_x+=shift_x; center_z+=shift_z;
         player_x-=(float)shift_x*32.0f; player_z-=(float)shift_z*32.0f;
-        if(center_x<1)center_x=1; if(center_x>249)center_x=249;
-        if(center_z<1)center_z=1; if(center_z>249)center_z=249;
+        if(center_x<1) center_x=1;
+        if(center_x>249) center_x=249;
+        if(center_z<1) center_z=1;
+        if(center_z>249) center_z=249;
         if(!build_region_mesh(&terrain,center_x,center_z)) { xsdk_log_write("chunk reload failed"); break; }
       }
     }
