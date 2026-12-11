@@ -113,6 +113,28 @@ static bool build_region_mesh(Terrain *t,int center_x,int center_z) {
   xsdk_log_write("Loaded 3x3 chunks around (%d,%d): %u vertices",center_x,center_z,vc);
   return true;
 }
+
+typedef struct { volatile uint32_t *vertices,*indices; uint32_t vertex_bytes,index_count; XsdkDepthStencilState depth_off; } Sky;
+static void add_triangle(float *v,uint16_t *ix,uint32_t *vc,uint32_t *ic,const float a[3],const float b[3],const float d[3],const float color[3]) {
+  const uint16_t base=(uint16_t)*vc; const float *p[3]={a,b,d};
+  for(int n=0;n<3;n++){float *q=&v[(*vc)*VERTEX_FLOATS];q[0]=p[n][0];q[1]=p[n][1];q[2]=p[n][2];q[3]=color[0];q[4]=color[1];q[5]=color[2];q[6]=q[7]=0;(*vc)++;}
+  ix[(*ic)++]=base;ix[(*ic)++]=base+1;ix[(*ic)++]=base+2;
+}
+static bool build_sky(Sky *s) {
+  enum { SV=256, SI=384 }; float v[SV*VERTEX_FLOATS]; uint16_t ix[SI]; uint32_t vc=0,ic=0;
+  const float top[3]={0.12f,0.38f,0.78f},horizon[3]={0.66f,0.82f,0.94f};
+  for(int n=0;n<4;n++){float *q=&v[vc*VERTEX_FLOATS];q[0]=(n&1)?1.0f:-1.0f;q[1]=(n&2)?1.0f:-1.0f;q[2]=0.99f;q[3]=n<2?horizon[0]:top[0];q[4]=n<2?horizon[1]:top[1];q[5]=n<2?horizon[2]:top[2];q[6]=q[7]=0;vc++;}
+  const uint16_t baseidx[6]={0,1,2,2,1,3};memcpy(ix,baseidx,sizeof baseidx);ic=6;
+  const float cloud[3]={0.88f,0.93f,0.98f};
+  const float clouds[][4]={{-0.82f,0.28f,-0.42f,0.39f},{-0.72f,0.34f,-0.32f,0.45f},{-0.57f,0.27f,-0.20f,0.38f},{0.20f,0.42f,0.58f,0.53f},{0.34f,0.48f,0.72f,0.59f},{0.51f,0.40f,0.88f,0.51f},{-0.10f,0.16f,0.16f,0.24f},{0.00f,0.20f,0.28f,0.29f}};
+  for(unsigned n=0;n<sizeof(clouds)/sizeof(clouds[0]);n++){float x0=clouds[n][0],y0=clouds[n][1],x1=clouds[n][2],y1=clouds[n][3];const float p[4][3]={{x0,y0,0.985f},{x1,y0,0.985f},{x0,y1,0.985f},{x1,y1,0.985f}};add_quad(v,ix,&vc,&ic,p,cloud);}
+  const float sun[3]={1.0f,0.83f,0.34f},moon[3]={0.86f,0.91f,1.0f};
+  for(int body=0;body<2;body++){float cx=body?0.68f:-0.68f,cy=body?0.68f:0.70f,r=body?0.075f:0.105f;const float *col=body?moon:sun;
+    for(int n=0;n<20;n++){float a0=(float)n*6.2831853f/20.0f,a1=(float)(n+1)*6.2831853f/20.0f;const float center[3]={cx,cy,0.975f},p0[3]={cx+cosf(a0)*r,cy+sinf(a0)*r,0.975f},p1[3]={cx+cosf(a1)*r,cy+sinf(a1)*r,0.975f};add_triangle(v,ix,&vc,&ic,center,p0,p1,col);}}
+  s->vertices=xsdk_gpu_alloc(SV*STRIDE);s->indices=xsdk_gpu_alloc(SI*2);if(!s->vertices||!s->indices)return false;
+  write_gpu(s->vertices,v,vc*STRIDE);write_gpu(s->indices,ix,ic*2);s->vertex_bytes=vc*STRIDE;s->index_count=ic;
+  const XsdkDepthStencil no_depth={.depth_test=false,.depth_write=false,.depth_compare=XSDK_COMPARE_ALWAYS};xsdk_gpu_depth_stencil_state(&s->depth_off,&no_depth);return true;
+}
 static Matrix multiply(const Matrix *a,const Matrix *b) {
   Matrix r;
   for(int c=0;c<4;c++) for(int row=0;row<4;row++) {
@@ -143,22 +165,26 @@ static bool load_shaders(Terrain *t) {
   const XsdkDepthStencil d={.depth_test=true,.depth_write=true,.depth_compare=XSDK_COMPARE_LESS_EQUAL};
   xsdk_gpu_depth_stencil_state(&t->depth,&d); return true;
 }
-static void draw(Terrain *t,const Matrix *m,uint32_t address,uint32_t w,uint32_t h) {
-  xsdk_gpu_set_target(w,h); xsdk_gpu_set_depth_stencil(&t->depth);
-  xsdk_gpu_set_shaders(&t->vs,&t->ps);
+static void draw(Terrain *t,Sky *sky,const Matrix *m,uint32_t address,uint32_t w,uint32_t h) {
+  xsdk_gpu_set_target(w,h); xsdk_gpu_set_shaders(&t->vs,&t->ps);
   xsdk_built_shader_set_literals(&cube_vert); xsdk_built_shader_set_literals(&cube_frag);
+  xsdk_gpu_set_depth_stencil(&sky->depth_off);
+  xsdk_gpu_set_vertices(0,xsdk_gpu_address(sky->vertices),sky->vertex_bytes);
+  xsdk_gpu_draw_indexed(XSDK_PRIMITIVE_TRIANGLE_LIST,xsdk_gpu_address(sky->indices),sky->index_count,false);
+  xsdk_gpu_set_depth_stencil(&t->depth);
   xsdk_gpu_set_vertex_constants(CUBE_VERT_PUSH,m->m,CUBE_VERT_PUSH_REGISTERS);
   xsdk_gpu_set_vertices(0,xsdk_gpu_address(t->vertices),t->vertex_bytes);
   xsdk_gpu_draw_indexed(XSDK_PRIMITIVE_TRIANGLE_LIST,xsdk_gpu_address(t->indices),t->index_count,false);
   xsdk_gpu_resolve(address,w,h,CLEAR_ARGB);
 }
+
 int main(void) {
-  xsdk_log_write("BlockStory360: 1m voxels; 32m chunks; 3x3 region; Back exits");
+  xsdk_log_write("BlockStory360: 1m voxels; 32m chunks; gradient sky, clouds, sun and moon; Back exits");
   (void)xsdk_splash_show(1200);
   NTSTATUS s=xsdk_gpu_open();
   if(!NT_SUCCESS(s)) { xsdk_log_write("gpu_open failed: %08X",(unsigned)s); return 1; }
-  static Terrain terrain={0};
-  if(!build_region_mesh(&terrain,125,125)||!load_shaders(&terrain)) {
+  static Terrain terrain={0}; static Sky sky={0};
+  if(!build_region_mesh(&terrain,125,125)||!load_shaders(&terrain)||!build_sky(&sky)) {
     xsdk_log_write("terrain region initialization failed"); return 1;
   }
   uint32_t w=0,h=0;
@@ -174,9 +200,9 @@ int main(void) {
     }
     uint32_t address=0; s=xsdk_present_begin(&address,5000); if(!NT_SUCCESS(s)) break;
     Matrix m=view_projection(angle,(float)w/(float)h);
-    draw(&terrain,&m,address,w,h); xsdk_present_end();
+    draw(&terrain,&sky,&m,address,w,h); xsdk_present_end();
   }
-  xsdk_present_close(); xsdk_gpu_free(terrain.indices); xsdk_gpu_free(terrain.vertices);
+  xsdk_present_close(); xsdk_gpu_free(sky.indices); xsdk_gpu_free(sky.vertices); xsdk_gpu_free(terrain.indices); xsdk_gpu_free(terrain.vertices);
   xsdk_shader_free(&terrain.ps); xsdk_shader_free(&terrain.vs);
   (void)xsdk_gpu_close(); xsdk_log_write("BlockStory360: chunk test ended"); return 0;
 }
