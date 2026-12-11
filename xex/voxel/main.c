@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <sys/time.h>
 #include <string.h>
 #include "cube_shaders.h"
 #include "xsdk/gpu.h"
@@ -179,6 +180,12 @@ static void draw(Terrain *t,Sky *sky,const Matrix *m,uint32_t address,uint32_t w
   xsdk_gpu_resolve(address,w,h,CLEAR_ARGB);
 }
 
+static double time_seconds(void) {
+  struct timeval tv;
+  gettimeofday(&tv,0);
+  return (double)tv.tv_sec+(double)tv.tv_usec*0.000001;
+}
+
 int main(void) {
   xsdk_log_write("BlockStory360: left stick move, right stick look, A jump, left stick click sprint, B crouch, Back exits");
   (void)xsdk_splash_show(1200);
@@ -195,14 +202,20 @@ int main(void) {
   float jump_height=0.0f, jump_velocity=0.0f;
   bool crouched=false, jump_was_pressed=false, crouch_was_pressed=false;
   int center_x=125, center_z=125;
+  double previous_time=time_seconds();
   for(;;) {
+    const double current_time=time_seconds();
+    float delta_time=(float)(current_time-previous_time);
+    previous_time=current_time;
+    if(delta_time<0.0f) delta_time=0.0f;
+    if(delta_time>0.05f) delta_time=0.05f;
     INPUT_STATE input={0};
     if(XamInputGetState(0,0,&input)==ERROR_SUCCESS) {
       if(input.gamepad.buttons&INPUT_GAMEPAD_BACK) break;
-      const float lx=(fabsf((float)input.gamepad.thumb_lx)>5000.0f)?(float)input.gamepad.thumb_lx/32768.0f:0.0f;
-      const float ly=(fabsf((float)input.gamepad.thumb_ly)>5000.0f)?(float)input.gamepad.thumb_ly/32768.0f:0.0f;
-      const float rx=(fabsf((float)input.gamepad.thumb_rx)>5000.0f)?(float)input.gamepad.thumb_rx/32768.0f:0.0f;
-      const float ry=(fabsf((float)input.gamepad.thumb_ry)>5000.0f)?(float)input.gamepad.thumb_ry/32768.0f:0.0f;
+      const float lx=(fabsf((float)input.gamepad.thumb_lx)>4915.2f)?(float)input.gamepad.thumb_lx/32768.0f:0.0f;
+      const float ly=(fabsf((float)input.gamepad.thumb_ly)>4915.2f)?(float)input.gamepad.thumb_ly/32768.0f:0.0f;
+      const float rx=(fabsf((float)input.gamepad.thumb_rx)>4915.2f)?(float)input.gamepad.thumb_rx/32768.0f:0.0f;
+      const float ry=(fabsf((float)input.gamepad.thumb_ry)>4915.2f)?(float)input.gamepad.thumb_ry/32768.0f:0.0f;
       angle-=rx*0.035f;
       pitch+=ry*0.018f;
       if(pitch<0.20f) pitch=0.20f;
@@ -214,15 +227,15 @@ int main(void) {
       }
       crouch_was_pressed=crouch_pressed;
       const bool sprint=(input.gamepad.buttons&INPUT_GAMEPAD_LEFT_THUMB)!=0;
-      const float speed=crouched?0.10f:(sprint?0.38f:0.22f);
-      const float forward=ly*speed, strafe=lx*speed;
+      const float speed=crouched?6.0f:(sprint?22.8f:13.2f);
+      const float forward=ly*speed*delta_time, strafe=lx*speed*delta_time;
       player_x+=cosf(angle)*strafe+sinf(angle)*forward;
       player_z+=-sinf(angle)*strafe+cosf(angle)*forward;
       const bool jump_pressed=(input.gamepad.buttons&INPUT_GAMEPAD_A)!=0;
-      if(jump_pressed&&!jump_was_pressed&&!crouched&&jump_height<=0.001f) jump_velocity=0.42f;
+      if(jump_pressed&&!jump_was_pressed&&!crouched&&jump_height<=0.001f) jump_velocity=25.2f;
       jump_was_pressed=jump_pressed;
       if(jump_height>0.0f||jump_velocity>0.0f) {
-        jump_height+=jump_velocity; jump_velocity-=0.025f;
+        jump_height+=jump_velocity*delta_time; jump_velocity-=90.0f*delta_time;
         if(jump_height<0.0f){jump_height=0.0f;jump_velocity=0.0f;}
       }
       int shift_x=(int)floorf((player_x+16.0f)/32.0f);
