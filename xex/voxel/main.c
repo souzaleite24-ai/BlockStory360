@@ -143,12 +143,12 @@ static Matrix multiply(const Matrix *a,const Matrix *b) {
   }
   return r;
 }
-static Matrix view_projection(float angle,float aspect) {
+static Matrix view_projection(float angle,float aspect,float player_x,float player_z,float jump_height) {
   const float cp=cosf(0.62f),sp=sinf(0.62f),cy=cosf(angle),sy=sinf(angle);
   const Matrix proj={{1.30f/aspect,0,0,0, 0,1.30f,0,0, 0,0,-1.0002f,-1, 0,0,-0.20002f,0}};
   const Matrix rx={{1,0,0,0, 0,cp,sp,0, 0,-sp,cp,0, 0,0,0,1}};
   const Matrix ry={{cy,0,-sy,0, 0,1,0,0, sy,0,cy,0, 0,0,0,1}};
-  const Matrix tr={{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,-28.0f,-150.0f,1}};
+  const Matrix tr={{1,0,0,0, 0,1,0,0, 0,0,1,0, -player_x,-28.0f+jump_height,-150.0f-player_z,1}};
   const Matrix r=multiply(&rx,&ry), placed=multiply(&tr,&r);
   return multiply(&proj,&placed);
 }
@@ -179,7 +179,7 @@ static void draw(Terrain *t,Sky *sky,const Matrix *m,uint32_t address,uint32_t w
 }
 
 int main(void) {
-  xsdk_log_write("BlockStory360: 1m voxels; 32m chunks; gradient sky, clouds, sun and moon; Back exits");
+  xsdk_log_write("BlockStory360: movement prototype; left stick walk, right stick camera, A jump, Back exits");
   (void)xsdk_splash_show(1200);
   NTSTATUS s=xsdk_gpu_open();
   if(!NT_SUCCESS(s)) { xsdk_log_write("gpu_open failed: %08X",(unsigned)s); return 1; }
@@ -190,16 +190,38 @@ int main(void) {
   uint32_t w=0,h=0;
   s=xsdk_present_open(XSDK_DISPLAY_720P,BUFFERS,1,&w,&h);
   if(!NT_SUCCESS(s)) { xsdk_log_write("present_open failed: %08X",(unsigned)s); return 1; }
-  float angle=0;
+  float angle=0.0f, player_x=0.0f, player_z=0.0f;
+  float jump_height=0.0f, jump_velocity=0.0f;
+  int center_x=125, center_z=125;
   for(;;) {
     INPUT_STATE input={0};
     if(XamInputGetState(0,0,&input)==ERROR_SUCCESS) {
       if(input.gamepad.buttons&INPUT_GAMEPAD_BACK) break;
-      if(input.gamepad.thumb_lx>8000||input.gamepad.thumb_lx< -8000)
-        angle+=(float)input.gamepad.thumb_lx/32768.0f*0.018f;
+      const float lx=(fabsf((float)input.gamepad.thumb_lx)>5000.0f)?(float)input.gamepad.thumb_lx/32768.0f:0.0f;
+      const float ly=(fabsf((float)input.gamepad.thumb_ly)>5000.0f)?(float)input.gamepad.thumb_ly/32768.0f:0.0f;
+      const float rx=(fabsf((float)input.gamepad.thumb_rx)>5000.0f)?(float)input.gamepad.thumb_rx/32768.0f:0.0f;
+      angle-=rx*0.035f;
+      const float speed=0.22f;
+      const float forward=ly*speed, strafe=lx*speed;
+      player_x+=cosf(angle)*strafe+sinf(angle)*forward;
+      player_z+=-sinf(angle)*strafe+cosf(angle)*forward;
+      if((input.gamepad.buttons&INPUT_GAMEPAD_A)&&jump_height<=0.001f) jump_velocity=0.42f;
+      if(jump_height>0.0f||jump_velocity>0.0f) {
+        jump_height+=jump_velocity; jump_velocity-=0.025f;
+        if(jump_height<0.0f){jump_height=0.0f;jump_velocity=0.0f;}
+      }
+      int shift_x=(int)floorf((player_x+16.0f)/32.0f);
+      int shift_z=(int)floorf((player_z+16.0f)/32.0f);
+      if(shift_x||shift_z) {
+        center_x+=shift_x; center_z+=shift_z;
+        player_x-=(float)shift_x*32.0f; player_z-=(float)shift_z*32.0f;
+        if(center_x<1)center_x=1; if(center_x>249)center_x=249;
+        if(center_z<1)center_z=1; if(center_z>249)center_z=249;
+        if(!build_region_mesh(&terrain,center_x,center_z)) { xsdk_log_write("chunk reload failed"); break; }
+      }
     }
     uint32_t address=0; s=xsdk_present_begin(&address,5000); if(!NT_SUCCESS(s)) break;
-    Matrix m=view_projection(angle,(float)w/(float)h);
+    Matrix m=view_projection(angle,(float)w/(float)h,player_x,player_z,jump_height);
     draw(&terrain,&sky,&m,address,w,h); xsdk_present_end();
   }
   xsdk_present_close(); xsdk_gpu_free(sky.indices); xsdk_gpu_free(sky.vertices); xsdk_gpu_free(terrain.indices); xsdk_gpu_free(terrain.vertices);
