@@ -193,7 +193,7 @@ int main(void) {
   if(!NT_SUCCESS(s)) { xsdk_log_write("present_open failed: %08X",(unsigned)s); return 1; }
   float angle=0.0f, pitch=0.62f, player_x=0.0f, player_z=0.0f;
   float jump_height=0.0f, jump_velocity=0.0f;
-  bool crouched=false, jump_was_pressed=false;
+  bool crouched=false, jump_was_pressed=false, crouch_was_pressed=false;
   int center_x=125, center_z=125;
   for(;;) {
     INPUT_STATE input={0};
@@ -207,9 +207,12 @@ int main(void) {
       pitch+=ry*0.018f;
       if(pitch<0.20f) pitch=0.20f;
       if(pitch>1.15f) pitch=1.15f;
-      if(input.gamepad.buttons&INPUT_GAMEPAD_B) {
-        if(!crouched) { crouched=true; jump_velocity=0.0f; }
-      } else if(crouched) { crouched=false; }
+      const bool crouch_pressed=(input.gamepad.buttons&INPUT_GAMEPAD_B)!=0;
+      if(crouch_pressed&&!crouch_was_pressed) {
+        crouched=!crouched;
+        if(crouched) jump_velocity=0.0f;
+      }
+      crouch_was_pressed=crouch_pressed;
       const bool sprint=(input.gamepad.buttons&INPUT_GAMEPAD_LEFT_THUMB)!=0;
       const float speed=crouched?0.10f:(sprint?0.38f:0.22f);
       const float forward=ly*speed, strafe=lx*speed;
