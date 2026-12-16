@@ -7,43 +7,65 @@ ABlockStoryChunkPreview::ABlockStoryChunkPreview()
     PreviewMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("ChunkPreviewMesh"));
     SetRootComponent(PreviewMesh);
     PreviewMesh->bUseAsyncCooking = true;
+
+    WaterMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("WaterPreviewMesh"));
+    WaterMesh->SetupAttachment(RootComponent);
+    WaterMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
 int32 ABlockStoryChunkPreview::HeightAt(int32 X, int32 Y) const
 {
-    // Deterministic integer hash shared as a documented prototype rule.
     uint32 H = static_cast<uint32>(X) * 0x8DA6B343u;
     H ^= static_cast<uint32>(Y) * 0xD8163841u;
     H ^= static_cast<uint32>(Seed) * 0xCB1AB31Fu;
     H ^= H >> 13; H *= 0x85EBCA6Bu; H ^= H >> 16;
     const int32 Noise = static_cast<int32>(H % 7u);
-    return 3 + Noise;
+    return 4 + Noise;
 }
 
 void ABlockStoryChunkPreview::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
-    if (!PreviewMesh) return;
+    if (!PreviewMesh || !WaterMesh) return;
 
     PreviewMesh->ClearAllMeshSections();
+    WaterMesh->ClearAllMeshSections();
+
     const int32 Cells = FMath::Max(1, VisibleChunksPerAxis) * FMath::Max(1, ChunkSize);
+    const int32 ShoreX = FMath::Clamp(Cells / 4, 1, Cells - 1);
+    const int32 BeachWidth = FMath::Max(3, Cells / 10);
+    const float SeaLevel = 3.25f * CellSize;
+
     TArray<FVector> Vertices;
     TArray<int32> Triangles;
     TArray<FVector> Normals;
     TArray<FVector2D> UVs;
     TArray<FColor> Colors;
     TArray<FProcMeshTangent> Tangents;
-
     Vertices.Reserve((Cells + 1) * (Cells + 1));
+
     for (int32 Y = 0; Y <= Cells; ++Y)
     {
         for (int32 X = 0; X <= Cells; ++X)
         {
             const int32 H = HeightAt(X, Y);
-            Vertices.Add(FVector(X * CellSize, Y * CellSize, H * CellSize));
-            UVs.Add(FVector2D(X, Y));
-            const bool bCoast = H <= 5;
-            Colors.Add(bCoast ? FColor(194, 166, 112) : FColor(75, 142, 73));
+            const bool bOceanFloor = X < ShoreX;
+            const bool bBeach = X < ShoreX + BeachWidth;
+            const float Z = bOceanFloor ? 0.0f : (bBeach ? 3.0f : static_cast<float>(H));
+            Vertices.Add(FVector(X * CellSize, Y * CellSize, Z * CellSize));
+
+            UVs.Add(FVector2D(static_cast<float>(X), static_cast<float>(Y)));
+            const uint32 Hash = static_cast<uint32>(X) * 0x8DA6B343u ^
+                                static_cast<uint32>(Y) * 0xD8163841u ^
+                                static_cast<uint32>(Seed);
+            if (bBeach)
+                Colors.Add(FColor(211, 184, 128)); // sand
+            else if (H >= 9)
+                Colors.Add(FColor(112, 116, 120)); // stone
+            else if ((Hash & 7u) == 0u)
+                Colors.Add(FColor(126, 83, 51)); // exposed dirt
+            else
+                Colors.Add(FColor(78, 145, 73)); // grass
         }
     }
 
@@ -61,4 +83,22 @@ void ABlockStoryChunkPreview::OnConstruction(const FTransform& Transform)
 
     PreviewMesh->CreateMeshSection(0, Vertices, Triangles, Normals, UVs, Colors, Tangents, true);
     PreviewMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+
+    // Separate, non-colliding ocean surface above the lowered seabed.
+    TArray<FVector> WaterVertices = {
+        FVector(0.0f, 0.0f, SeaLevel),
+        FVector(ShoreX * CellSize, 0.0f, SeaLevel),
+        FVector(0.0f, Cells * CellSize, SeaLevel),
+        FVector(ShoreX * CellSize, Cells * CellSize, SeaLevel)
+    };
+    TArray<int32> WaterTriangles = {0, 1, 3, 0, 3, 2};
+    TArray<FVector2D> WaterUVs = {
+        FVector2D(0.0f, 0.0f), FVector2D(ShoreX, 0.0f),
+        FVector2D(0.0f, Cells), FVector2D(ShoreX, Cells)
+    };
+    TArray<FColor> WaterColors;
+    WaterColors.Init(FColor(35, 112, 184, 210), 4);
+    WaterMesh->CreateMeshSection(0, WaterVertices, WaterTriangles, TArray<FVector>(),
+                                 WaterUVs, WaterColors, TArray<FProcMeshTangent>(), false);
+    WaterMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
