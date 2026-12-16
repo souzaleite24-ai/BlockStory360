@@ -28,6 +28,9 @@ remains a separate native PowerPC/Xenos implementation.
 
 - World planning square: 8,000 × 8,000 metres.
 - Logical chunk edge: 32 cells; visible preview: 3 × 3 chunks.
+- Streamed-region coordinates: set `WorldCellOriginX/Y` in global cell units; place each actor
+  at the matching world offset (`origin × CellSize`) so neighboring regions share the same
+  seeded height, biome variation and shoreline samples.
 - Current Unreal preview actor: `ABlockStoryChunkPreview`.
 - Terrain is a deterministic height preview with separate water and seabed meshes, a seeded irregular coastline shared by land and water,
   wet/dry sand, grass variation, exposed dirt and rocky outcrops. These are vertex-color placeholders, not
@@ -41,5 +44,6 @@ remains a separate native PowerPC/Xenos implementation.
    stone and water.
 3. Scale the deterministic coast/ocean masks to the documented 36/16/12 km² plan and
    validate shoreline continuity across adjacent streamed regions.
-4. Add player mannequin and first-/third-person camera prototype.
-5. Export portable mesh/texture/data samples and validate them in the XSDK XEX.
+4. Add region-edge tests for matching border heights, colors, water vertices and UVs.
+5. Add player mannequin and first-/third-person camera prototype.
+6. Export portable mesh/texture/data samples and validate them in the XSDK XEX.
