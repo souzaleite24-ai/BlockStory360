@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.4",
+  "Category": "Games",
+  "Description": "Editor-only visual prototype for BlockStory360. Xbox 360 runtime remains native XSDK/LibXenon.",
+  "Modules": [
+    {
+      "Name": "BlockStory360UE",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}
