@@ -11,18 +11,18 @@ Primeiro núcleo homebrew para Xbox 360 RGH/JTAG, baseado em LibXenon/XSDK. Este
 - [x] Protótipo de terreno voxel com escala de 1 metro por bloco
 - [x] Chunk lógico de 32 x 32 metros
 - [x] Região de visualização com 3 x 3 chunks (96 x 96 células) e geração determinística de superfície
-- [ ] Recarregamento/descarga dinâmica da região conforme o jogador atravessa limites de chunk
-- [ ] Movimento do jogador e câmera
-- [ ] Água com superfície e fundo marinho; cavernas e camadas subterrâneas
+- [x] Recentralização da região 3 x 3 quando o jogador atravessa limites de chunk (regera a malha visível; ainda sem cache/persistência por chunk)
+- [x] Movimento básico por analógicos, salto, corrida, agachamento e alternância de câmera primeira/terceira pessoa (placeholder sem modelo de personagem)
+- [ ] Água como superfície independente, fundo marinho, cavernas e camadas subterrâneas
 - [ ] Edição de blocos, colisão, iluminação e salvamento
 - [ ] Portabilidade dos sistemas Terrain, Gameplay, AI e Multiplayer do jogo original
-- [ ] Teste físico da nova versão no console RGH/JTAG
+- [ ] Compilação da revisão atual e teste físico no console RGH/JTAG
 
 ## Escala do mundo
 
 A área-alvo é um quadrado de 8 km x 8 km (64 km²), com blocos de 1 m. O planejamento de superfície reserva aproximadamente 36 km² para terra, 12 km² para oceano e 16 km² para faixas costeiras/transição. Cavernas e fundo do mar serão volume adicional abaixo da superfície, não área extra no cálculo dos 64 km².
 
-Cada chunk lógico mede 32 m x 32 m. A versão atual gera uma região de 3 x 3 chunks (96 m x 96 m) ao redor do chunk central, com alturas determinísticas. Isso é apenas a primeira prova de geração e malha: ainda não existe deslocamento de jogador nem streaming durante a caminhada, e a malha atual representa a superfície, não blocos editáveis completos.
+Cada chunk lógico mede 32 m x 32 m. A versão atual gera uma região de 3 x 3 chunks (96 m x 96 m) ao redor do chunk central, com alturas determinísticas. Isso é uma prova de geração e malha. O protótipo já desloca o jogador por entrada do controle e recentraliza a região 3 x 3 ao cruzar limites de chunk, com posição limitada ao quadrado de 8 km. A atualização ainda reconstrói a malha inteira da região; não há cache de chunks, salvamento de alterações ou blocos editáveis completos.
 
 ## Compilar
 
