@@ -21,6 +21,14 @@ public:
     UPROPERTY(EditAnywhere, Category="BlockStory360|World")
     int32 Seed = 360;
 
+    // Region origin in global voxel-cell coordinates. Adjacent regions must use
+    // origins separated by VisibleChunksPerAxis * ChunkSize cells.
+    UPROPERTY(EditAnywhere, Category="BlockStory360|Streaming")
+    int32 WorldCellOriginX = 0;
+
+    UPROPERTY(EditAnywhere, Category="BlockStory360|Streaming")
+    int32 WorldCellOriginY = 0;
+
     UPROPERTY(EditAnywhere, Category="BlockStory360|World", meta=(ClampMin="10.0"))
     float CellSize = 100.0f;
 
