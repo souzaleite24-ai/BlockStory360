@@ -29,8 +29,8 @@ remains a separate native PowerPC/Xenos implementation.
 - World planning square: 8,000 × 8,000 metres.
 - Logical chunk edge: 32 cells; visible preview: 3 × 3 chunks.
 - Current Unreal preview actor: `ABlockStoryChunkPreview`.
-- Terrain is a deterministic height preview with separate water and seabed meshes, wet/dry sand,
-  grass variation, exposed dirt and rocky outcrops. These are vertex-color placeholders, not
+- Terrain is a deterministic height preview with separate water and seabed meshes, a seeded irregular coastline shared by land and water,
+  wet/dry sand, grass variation, exposed dirt and rocky outcrops. These are vertex-color placeholders, not
   final authored material assets, full biome generation or editable voxels.
 - The Unreal preview is a content-authoring tool, not the Xbox runtime.
 
@@ -39,7 +39,7 @@ remains a separate native PowerPC/Xenos implementation.
 1. Open and compile the Unreal project in UE 5.4.
 2. Replace provisional vertex colors with authored material instances for grass, dirt, sand,
    stone and water.
-3. Replace the preview shoreline with deterministic coast/ocean masks matching the
-   documented 36/16/12 km² plan.
+3. Scale the deterministic coast/ocean masks to the documented 36/16/12 km² plan and
+   validate shoreline continuity across adjacent streamed regions.
 4. Add player mannequin and first-/third-person camera prototype.
 5. Export portable mesh/texture/data samples and validate them in the XSDK XEX.
