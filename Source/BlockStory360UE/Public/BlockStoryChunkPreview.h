@@ -21,7 +21,7 @@ public:
     UPROPERTY(EditAnywhere, Category="BlockStory360|World")
     int32 Seed = 360;
 
-    UPROPERTY(EditAnywhere, Category="BlockStory360|World")
+    UPROPERTY(EditAnywhere, Category="BlockStory360|World", meta=(ClampMin="10.0"))
     float CellSize = 100.0f;
 
 protected:
@@ -30,6 +30,9 @@ protected:
 private:
     UPROPERTY(Transient)
     TObjectPtr<class UProceduralMeshComponent> PreviewMesh;
+
+    UPROPERTY(Transient)
+    TObjectPtr<class UProceduralMeshComponent> WaterMesh;
 
     int32 HeightAt(int32 X, int32 Y) const;
 };
