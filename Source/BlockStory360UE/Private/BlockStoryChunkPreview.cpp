@@ -58,14 +58,31 @@ void ABlockStoryChunkPreview::OnConstruction(const FTransform& Transform)
             const uint32 Hash = static_cast<uint32>(X) * 0x8DA6B343u ^
                                 static_cast<uint32>(Y) * 0xD8163841u ^
                                 static_cast<uint32>(Seed);
-            if (bBeach)
-                Colors.Add(FColor(211, 184, 128)); // sand
-            else if (H >= 9)
-                Colors.Add(FColor(112, 116, 120)); // stone
+            if (bOceanFloor)
+            {
+                // Dark seabed remains visible below the separate water plane.
+                Colors.Add(FColor(72, 79, 83));
+            }
+            else if (bBeach)
+            {
+                // A slightly darker wet-sand band sits immediately above the tide line.
+                const bool bWetSand = X < ShoreX + FMath::Max(2, BeachWidth / 3);
+                Colors.Add(bWetSand ? FColor(177, 151, 105) : FColor(211, 184, 128));
+            }
+            else if (H >= 9 || ((Hash >> 5) & 15u) == 0u)
+            {
+                Colors.Add(FColor(112, 116, 120)); // rocky outcrops and high ground
+            }
             else if ((Hash & 7u) == 0u)
-                Colors.Add(FColor(126, 83, 51)); // exposed dirt
+            {
+                Colors.Add(FColor(126, 83, 51)); // exposed dirt patches
+            }
             else
-                Colors.Add(FColor(78, 145, 73)); // grass
+            {
+                // Small deterministic variation prevents the grassland from looking flat.
+                const uint8 Green = static_cast<uint8>(137u + ((Hash >> 8) & 15u));
+                Colors.Add(FColor(68, Green, 65));
+            }
         }
     }
 
