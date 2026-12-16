@@ -15,8 +15,10 @@ ABlockStoryChunkPreview::ABlockStoryChunkPreview()
 
 int32 ABlockStoryChunkPreview::HeightAt(int32 X, int32 Y) const
 {
-    uint32 H = static_cast<uint32>(X) * 0x8DA6B343u;
-    H ^= static_cast<uint32>(Y) * 0xD8163841u;
+    const int32 GlobalX = X + WorldCellOriginX;
+    const int32 GlobalY = Y + WorldCellOriginY;
+    uint32 H = static_cast<uint32>(GlobalX) * 0x8DA6B343u;
+    H ^= static_cast<uint32>(GlobalY) * 0xD8163841u;
     H ^= static_cast<uint32>(Seed) * 0xCB1AB31Fu;
     H ^= H >> 13; H *= 0x85EBCA6Bu; H ^= H >> 16;
     const int32 Noise = static_cast<int32>(H % 7u);
@@ -32,22 +34,25 @@ void ABlockStoryChunkPreview::OnConstruction(const FTransform& Transform)
     WaterMesh->ClearAllMeshSections();
 
     const int32 Cells = FMath::Max(1, VisibleChunksPerAxis) * FMath::Max(1, ChunkSize);
-    const int32 BaseShoreX = FMath::Clamp(Cells / 4, 1, Cells - 1);
-    const int32 BeachWidth = FMath::Max(3, Cells / 10);
+    // World plan is 8 km wide with the ocean on the western edge.
+    // 250 logical 32 m cells span 8 km; keep the shoreline fixed in world space.
+    const int32 WorldCellsAcross = FMath::Max(1, FMath::RoundToInt(8000.0f / 32.0f));
+    const int32 BaseShoreGlobalX = WorldCellsAcross / 4;
+    const int32 BeachWidth = 3;
     const float SeaLevel = 3.25f * CellSize;
 
     // Deterministic shoreline variation: broad bends plus small seeded irregularities.
     // The same row function is used by terrain and water so their edges stay aligned.
-    const auto ShoreAt = [this, Cells, BaseShoreX](int32 Y) -> int32
+    const auto ShoreAt = [this, BaseShoreGlobalX](int32 LocalY) -> int32
     {
-        const float BroadBend = FMath::Sin(static_cast<float>(Y) * 0.075f) *
-                                FMath::Max(2.0f, Cells * 0.035f);
-        uint32 RowHash = static_cast<uint32>(Y) * 0x9E3779B9u ^
+        const int32 GlobalY = LocalY + WorldCellOriginY;
+        const float BroadBend = FMath::Sin(static_cast<float>(GlobalY) * 0.075f) * 8.0f;
+        uint32 RowHash = static_cast<uint32>(GlobalY) * 0x9E3779B9u ^
                          static_cast<uint32>(Seed) * 0x85EBCA6Bu;
         RowHash ^= RowHash >> 16;
         const int32 FineBend = static_cast<int32>(RowHash % 5u) - 2;
-        return FMath::Clamp(BaseShoreX + FMath::RoundToInt(BroadBend) + FineBend,
-                            1, Cells - 1);
+        const int32 GlobalShoreX = BaseShoreGlobalX + FMath::RoundToInt(BroadBend) + FineBend;
+        return GlobalShoreX - WorldCellOriginX;
     };
 
     TArray<FVector> Vertices;
@@ -62,16 +67,18 @@ void ABlockStoryChunkPreview::OnConstruction(const FTransform& Transform)
     {
         for (int32 X = 0; X <= Cells; ++X)
         {
+            const int32 GlobalX = X + WorldCellOriginX;
+            const int32 GlobalY = Y + WorldCellOriginY;
             const int32 H = HeightAt(X, Y);
             const int32 RowShoreX = ShoreAt(Y);
             const bool bOceanFloor = X < RowShoreX;
-            const bool bBeach = X < RowShoreX + BeachWidth;
+            const bool bBeach = X >= RowShoreX && X < RowShoreX + BeachWidth;
             const float Z = bOceanFloor ? 0.0f : (bBeach ? 3.0f : static_cast<float>(H));
             Vertices.Add(FVector(X * CellSize, Y * CellSize, Z * CellSize));
 
             UVs.Add(FVector2D(static_cast<float>(X), static_cast<float>(Y)));
-            const uint32 Hash = static_cast<uint32>(X) * 0x8DA6B343u ^
-                                static_cast<uint32>(Y) * 0xD8163841u ^
+            const uint32 Hash = static_cast<uint32>(GlobalX) * 0x8DA6B343u ^
+                                static_cast<uint32>(GlobalY) * 0xD8163841u ^
                                 static_cast<uint32>(Seed);
             if (bOceanFloor)
             {
@@ -81,7 +88,7 @@ void ABlockStoryChunkPreview::OnConstruction(const FTransform& Transform)
             else if (bBeach)
             {
                 // A slightly darker wet-sand band sits immediately above the tide line.
-                const bool bWetSand = X < RowShoreX + FMath::Max(2, BeachWidth / 3);
+                const bool bWetSand = X < RowShoreX + FMath::Max(1, BeachWidth / 3);
                 Colors.Add(bWetSand ? FColor(177, 151, 105) : FColor(211, 184, 128));
             }
             else if (H >= 9 || ((Hash >> 5) & 15u) == 0u)
@@ -128,11 +135,11 @@ void ABlockStoryChunkPreview::OnConstruction(const FTransform& Transform)
     for (int32 Y = 0; Y <= Cells; ++Y)
     {
         const float WorldY = Y * CellSize;
-        const int32 RowShoreX = ShoreAt(Y);
+        const int32 RowShoreX = FMath::Clamp(ShoreAt(Y), 0, Cells);
         WaterVertices.Add(FVector(0.0f, WorldY, SeaLevel));
         WaterVertices.Add(FVector(RowShoreX * CellSize, WorldY, SeaLevel));
-        WaterUVs.Add(FVector2D(0.0f, static_cast<float>(Y)));
-        WaterUVs.Add(FVector2D(static_cast<float>(RowShoreX), static_cast<float>(Y)));
+        WaterUVs.Add(FVector2D(static_cast<float>(WorldCellOriginX), static_cast<float>(Y + WorldCellOriginY)));
+        WaterUVs.Add(FVector2D(static_cast<float>(WorldCellOriginX + RowShoreX), static_cast<float>(Y + WorldCellOriginY)));
     }
 
     for (int32 Y = 0; Y < Cells; ++Y)
