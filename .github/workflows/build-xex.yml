@@ -10,6 +10,7 @@ on:
 jobs:
   build-xex:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - name: Install build dependencies
         run: |
@@ -38,7 +39,11 @@ jobs:
           cd "$HOME/xsdk"
           PREFIX="$HOME/xsdk-gcc" WORK="$HOME/xsdk-gcc-work" JOBS=2 bash tools/toolchain/build.sh
       - name: Build shader compiler
+        timeout-minutes: 30
         run: |
+          echo "Starting Xenon GLSL compiler build"
+          git --version
+          cmake --version
           git clone --depth 1 --branch xenon https://github.com/xenosworks/glslang-xenon.git "$HOME/glslang-xenon"
           cd "$HOME/glslang-xenon"
           python3 update_glslang_sources.py
@@ -46,6 +51,7 @@ jobs:
           cmake --build build --parallel 2
           cp build/StandAlone/glslang "$HOME/xsdk-gcc/bin/glslang"
       - name: Build BlockStory360 voxel terrain XEX
+        timeout-minutes: 30
         run: |
           cd "$HOME/xsdk"
           make -j2
