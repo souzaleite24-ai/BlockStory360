@@ -46,7 +46,8 @@ static int terrain_height(int wx,int wz,bool *ocean) {
   const bool land=(wz>=1231 && wz<6769);
   const uint32_t h=hash2(wx/8,wz/8);
   const int rough=(int)(h%5u)-2;
-  if(land) return 4+(int)((hash2(wx/32,wz/32)>>8)%5u)+rough/2;
+  if(land && wx>=1800) return 4+(int)((hash2(wx/32,wz/32)>>8)%5u)+rough/2;
+  if(land && wx>=1500) return 2+(int)(h%3u);
   int edge=(wz<1231)?1231-wz:((wz>=6769)?wz-6768:0);
   if(edge>1231) edge=1231;
   int coast=3-(edge*3/1231);
