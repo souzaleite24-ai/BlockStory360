@@ -2,7 +2,7 @@ name: Build XEX 3D test
 on:
   workflow_dispatch:
   push:
-    branches: ["main"]
+    branches: ["main", "unreal-prototype-bridge"]
     paths:
       - ".github/workflows/build-xex.yml"
       - "README.md"
