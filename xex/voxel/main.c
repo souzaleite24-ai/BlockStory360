@@ -213,7 +213,7 @@ int main(void) {
   NTSTATUS s=xsdk_gpu_open();
   if(!NT_SUCCESS(s)) { xsdk_log_write("gpu_open failed: %08X",(unsigned)s); return 1; }
   static Terrain terrain={0}; static Sky sky={0};
-  if(!build_region_mesh(&terrain,125,125)||!load_shaders(&terrain)||!build_sky(&sky)) {
+  if(!build_region_mesh(&terrain,47,125)||!load_shaders(&terrain)||!build_sky(&sky)) {
     xsdk_log_write("terrain region initialization failed"); return 1;
   }
   uint32_t w=0,h=0;
