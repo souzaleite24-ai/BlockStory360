@@ -32,9 +32,23 @@ void ABlockStoryChunkPreview::OnConstruction(const FTransform& Transform)
     WaterMesh->ClearAllMeshSections();
 
     const int32 Cells = FMath::Max(1, VisibleChunksPerAxis) * FMath::Max(1, ChunkSize);
-    const int32 ShoreX = FMath::Clamp(Cells / 4, 1, Cells - 1);
+    const int32 BaseShoreX = FMath::Clamp(Cells / 4, 1, Cells - 1);
     const int32 BeachWidth = FMath::Max(3, Cells / 10);
     const float SeaLevel = 3.25f * CellSize;
+
+    // Deterministic shoreline variation: broad bends plus small seeded irregularities.
+    // The same row function is used by terrain and water so their edges stay aligned.
+    const auto ShoreAt = [this, Cells, BaseShoreX](int32 Y) -> int32
+    {
+        const float BroadBend = FMath::Sin(static_cast<float>(Y) * 0.075f) *
+                                FMath::Max(2.0f, Cells * 0.035f);
+        uint32 RowHash = static_cast<uint32>(Y) * 0x9E3779B9u ^
+                         static_cast<uint32>(Seed) * 0x85EBCA6Bu;
+        RowHash ^= RowHash >> 16;
+        const int32 FineBend = static_cast<int32>(RowHash % 5u) - 2;
+        return FMath::Clamp(BaseShoreX + FMath::RoundToInt(BroadBend) + FineBend,
+                            1, Cells - 1);
+    };
 
     TArray<FVector> Vertices;
     TArray<int32> Triangles;
@@ -49,8 +63,9 @@ void ABlockStoryChunkPreview::OnConstruction(const FTransform& Transform)
         for (int32 X = 0; X <= Cells; ++X)
         {
             const int32 H = HeightAt(X, Y);
-            const bool bOceanFloor = X < ShoreX;
-            const bool bBeach = X < ShoreX + BeachWidth;
+            const int32 RowShoreX = ShoreAt(Y);
+            const bool bOceanFloor = X < RowShoreX;
+            const bool bBeach = X < RowShoreX + BeachWidth;
             const float Z = bOceanFloor ? 0.0f : (bBeach ? 3.0f : static_cast<float>(H));
             Vertices.Add(FVector(X * CellSize, Y * CellSize, Z * CellSize));
 
@@ -66,7 +81,7 @@ void ABlockStoryChunkPreview::OnConstruction(const FTransform& Transform)
             else if (bBeach)
             {
                 // A slightly darker wet-sand band sits immediately above the tide line.
-                const bool bWetSand = X < ShoreX + FMath::Max(2, BeachWidth / 3);
+                const bool bWetSand = X < RowShoreX + FMath::Max(2, BeachWidth / 3);
                 Colors.Add(bWetSand ? FColor(177, 151, 105) : FColor(211, 184, 128));
             }
             else if (H >= 9 || ((Hash >> 5) & 15u) == 0u)
@@ -101,20 +116,34 @@ void ABlockStoryChunkPreview::OnConstruction(const FTransform& Transform)
     PreviewMesh->CreateMeshSection(0, Vertices, Triangles, Normals, UVs, Colors, Tangents, true);
     PreviewMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 
-    // Separate, non-colliding ocean surface above the lowered seabed.
-    TArray<FVector> WaterVertices = {
-        FVector(0.0f, 0.0f, SeaLevel),
-        FVector(ShoreX * CellSize, 0.0f, SeaLevel),
-        FVector(0.0f, Cells * CellSize, SeaLevel),
-        FVector(ShoreX * CellSize, Cells * CellSize, SeaLevel)
-    };
-    TArray<int32> WaterTriangles = {0, 1, 3, 0, 3, 2};
-    TArray<FVector2D> WaterUVs = {
-        FVector2D(0.0f, 0.0f), FVector2D(ShoreX, 0.0f),
-        FVector2D(0.0f, Cells), FVector2D(ShoreX, Cells)
-    };
+    // Separate non-colliding ocean surface follows the same irregular shoreline.
+    TArray<FVector> WaterVertices;
+    TArray<int32> WaterTriangles;
+    TArray<FVector2D> WaterUVs;
     TArray<FColor> WaterColors;
-    WaterColors.Init(FColor(35, 112, 184, 210), 4);
+    WaterVertices.Reserve((Cells + 1) * 2);
+    WaterUVs.Reserve((Cells + 1) * 2);
+    WaterColors.Init(FColor(35, 112, 184, 210), (Cells + 1) * 2);
+
+    for (int32 Y = 0; Y <= Cells; ++Y)
+    {
+        const float WorldY = Y * CellSize;
+        const int32 RowShoreX = ShoreAt(Y);
+        WaterVertices.Add(FVector(0.0f, WorldY, SeaLevel));
+        WaterVertices.Add(FVector(RowShoreX * CellSize, WorldY, SeaLevel));
+        WaterUVs.Add(FVector2D(0.0f, static_cast<float>(Y)));
+        WaterUVs.Add(FVector2D(static_cast<float>(RowShoreX), static_cast<float>(Y)));
+    }
+
+    for (int32 Y = 0; Y < Cells; ++Y)
+    {
+        const int32 L0 = Y * 2;
+        const int32 R0 = L0 + 1;
+        const int32 L1 = L0 + 2;
+        const int32 R1 = L0 + 3;
+        WaterTriangles.Append({L0, R0, R1, L0, R1, L1});
+    }
+
     WaterMesh->CreateMeshSection(0, WaterVertices, WaterTriangles, TArray<FVector>(),
                                  WaterUVs, WaterColors, TArray<FProcMeshTangent>(), false);
     WaterMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
