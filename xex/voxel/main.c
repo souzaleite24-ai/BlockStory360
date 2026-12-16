@@ -26,7 +26,8 @@ typedef struct {
   XsdkShader vs, ps;
   XsdkDepthStencilState depth;
   volatile uint32_t *vertices, *indices;
-  uint32_t index_count, vertex_bytes;
+  volatile uint32_t *water_vertices, *water_indices;
+  uint32_t index_count, vertex_bytes, water_index_count, water_vertex_bytes;
   int center_chunk_x, center_chunk_z;
 } Terrain;
 
@@ -67,6 +68,9 @@ static void add_quad(float *v,uint16_t *ix,uint32_t *vc,uint32_t *ic,
 static bool build_region_mesh(Terrain *t,int center_x,int center_z) {
   static float vertices[MAX_VERTICES*VERTEX_FLOATS];
   static uint16_t indices[MAX_INDICES];
+  static float water_vertices[MAX_TOP_FACES*4*VERTEX_FLOATS];
+  static uint16_t water_indices[MAX_TOP_FACES*6];
+  uint32_t wvc=0,wic=0;
   int heights[REGION_CELLS][REGION_CELLS];
   bool oceans[REGION_CELLS][REGION_CELLS];
   const int start_x=(center_x-1)*CHUNK_SIZE, start_z=(center_z-1)*CHUNK_SIZE;
@@ -83,10 +87,17 @@ static bool build_region_mesh(Terrain *t,int center_x,int center_z) {
     const float x0=(float)(x-REGION_CELLS/2), x1=x0+1.0f;
     const float z0=(float)(z-REGION_CELLS/2), z1=z0+1.0f;
     const float y=(float)heights[z][x];
-    const float *color=oceans[z][x]?(const float[]){0.08f,0.30f,0.58f}:
-      (heights[z][x]<=3?(const float[]){0.62f,0.54f,0.30f}:(const float[]){0.25f,0.62f,0.24f});
+    const float *color=oceans[z][x]?(const float[]){0.34f,0.27f,0.17f}:
+      (heights[z][x]<=3?(const float[]){0.78f,0.68f,0.42f}:
+      (heights[z][x]>=9?(const float[]){0.43f,0.45f,0.48f}:
+      ((hash2(start_x+x,start_z+z)&7u)==0u?(const float[]){0.42f,0.25f,0.13f}:(const float[]){0.25f,0.62f,0.24f})));
     const float top[4][3]={{x0,y,z0},{x1,y,z0},{x0,y,z1},{x1,y,z1}};
     add_quad(vertices,indices,&vc,&ic,top,color);
+    if(oceans[z][x]) {
+      const float water_top[4][3]={{x0,1.0f,z0},{x1,1.0f,z0},{x0,1.0f,z1},{x1,1.0f,z1}};
+      const float water_color[3]={0.04f,0.32f,0.68f};
+      add_quad(water_vertices,water_indices,&wvc,&wic,water_top,water_color);
+    }
     if(z==0) {
       const float p[4][3]={{x0,0,z0},{x1,0,z0},{x0,y,z0},{x1,y,z0}};
       const float c[3]={0.30f,0.25f,0.18f}; add_quad(vertices,indices,&vc,&ic,p,c);
@@ -108,8 +119,12 @@ static bool build_region_mesh(Terrain *t,int center_x,int center_z) {
   if(!t->vertices) t->vertices=xsdk_gpu_alloc(MAX_VERTICES*STRIDE);
   if(!t->indices) t->indices=xsdk_gpu_alloc(MAX_INDICES*2);
   if(!t->vertices||!t->indices) return false;
+  if(!t->water_vertices) t->water_vertices=xsdk_gpu_alloc(MAX_TOP_FACES*4*STRIDE);
+  if(!t->water_indices) t->water_indices=xsdk_gpu_alloc(MAX_TOP_FACES*12);
+  if(!t->water_vertices||!t->water_indices) return false;
   write_gpu(t->vertices,vertices,vc*STRIDE); write_gpu(t->indices,indices,ic*2);
-  t->index_count=ic; t->vertex_bytes=vc*STRIDE;
+  if(wic) { write_gpu(t->water_vertices,water_vertices,wvc*STRIDE); write_gpu(t->water_indices,water_indices,wic*2); }
+  t->index_count=ic; t->vertex_bytes=vc*STRIDE; t->water_index_count=wic; t->water_vertex_bytes=wvc*STRIDE;
   t->center_chunk_x=center_x; t->center_chunk_z=center_z;
   xsdk_log_write("Loaded 3x3 chunks around (%d,%d): %u vertices",center_x,center_z,vc);
   return true;
@@ -178,6 +193,10 @@ static void draw(Terrain *t,Sky *sky,const Matrix *m,uint32_t address,uint32_t w
   xsdk_gpu_set_vertex_constants(CUBE_VERT_PUSH,m->m,CUBE_VERT_PUSH_REGISTERS);
   xsdk_gpu_set_vertices(0,xsdk_gpu_address(t->vertices),t->vertex_bytes);
   xsdk_gpu_draw_indexed(XSDK_PRIMITIVE_TRIANGLE_LIST,xsdk_gpu_address(t->indices),t->index_count,false);
+  if(t->water_index_count) {
+    xsdk_gpu_set_vertices(0,xsdk_gpu_address(t->water_vertices),t->water_vertex_bytes);
+    xsdk_gpu_draw_indexed(XSDK_PRIMITIVE_TRIANGLE_LIST,xsdk_gpu_address(t->water_indices),t->water_index_count,false);
+  }
   xsdk_gpu_resolve(address,w,h,CLEAR_ARGB);
 }
 
@@ -202,7 +221,8 @@ int main(void) {
   float angle=0.0f, pitch=0.62f, player_x=0.0f, player_z=0.0f;
   float jump_height=0.0f, jump_velocity=0.0f;
   bool crouched=false, first_person=false, jump_was_pressed=false, crouch_was_pressed=false, camera_was_pressed=false;
-  int center_x=125, center_z=125;
+  // Start near the western shoreline so the first region visibly contains ocean and land.
+  int center_x=47, center_z=125;
   double previous_time=time_seconds();
   for(;;) {
     const double current_time=time_seconds();
@@ -267,7 +287,7 @@ int main(void) {
     Matrix m=view_projection(angle,pitch,(float)w/(float)h,player_x,player_z,jump_height,crouched,first_person);
     draw(&terrain,&sky,&m,address,w,h); xsdk_present_end();
   }
-  xsdk_present_close(); xsdk_gpu_free(sky.indices); xsdk_gpu_free(sky.vertices); xsdk_gpu_free(terrain.indices); xsdk_gpu_free(terrain.vertices);
+  xsdk_present_close(); xsdk_gpu_free(sky.indices); xsdk_gpu_free(sky.vertices); xsdk_gpu_free(terrain.indices); xsdk_gpu_free(terrain.vertices); xsdk_gpu_free(terrain.water_indices); xsdk_gpu_free(terrain.water_vertices);
   xsdk_shader_free(&terrain.ps); xsdk_shader_free(&terrain.vs);
   (void)xsdk_gpu_close(); xsdk_log_write("BlockStory360: chunk test ended"); return 0;
 }
