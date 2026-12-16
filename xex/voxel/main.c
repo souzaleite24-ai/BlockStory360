@@ -242,15 +242,24 @@ int main(void) {
         jump_height+=jump_velocity*delta_time; jump_velocity-=90.0f*delta_time;
         if(jump_height<0.0f){jump_height=0.0f;jump_velocity=0.0f;}
       }
-      int shift_x=(int)floorf((player_x+16.0f)/32.0f);
-      int shift_z=(int)floorf((player_z+16.0f)/32.0f);
-      if(shift_x||shift_z) {
-        center_x+=shift_x; center_z+=shift_z;
-        player_x-=(float)shift_x*32.0f; player_z-=(float)shift_z*32.0f;
-        if(center_x<1) center_x=1;
-        if(center_x>249) center_x=249;
-        if(center_z<1) center_z=1;
-        if(center_z>249) center_z=249;
+      // Convert local player position to world metres, clamp to the 8 km map,
+      // then choose the nearest 32 m chunk as the streaming-region center.
+      float world_x=(float)center_x*CHUNK_SIZE+player_x;
+      float world_z=(float)center_z*CHUNK_SIZE+player_z;
+      if(world_x<0.0f) world_x=0.0f;
+      if(world_z<0.0f) world_z=0.0f;
+      if(world_x>(float)(WORLD_METERS-1)) world_x=(float)(WORLD_METERS-1);
+      if(world_z>(float)(WORLD_METERS-1)) world_z=(float)(WORLD_METERS-1);
+      int next_center_x=(int)floorf(world_x/(float)CHUNK_SIZE+0.5f);
+      int next_center_z=(int)floorf(world_z/(float)CHUNK_SIZE+0.5f);
+      if(next_center_x<1) next_center_x=1;
+      if(next_center_x>249) next_center_x=249;
+      if(next_center_z<1) next_center_z=1;
+      if(next_center_z>249) next_center_z=249;
+      player_x=world_x-(float)next_center_x*CHUNK_SIZE;
+      player_z=world_z-(float)next_center_z*CHUNK_SIZE;
+      if(next_center_x!=center_x||next_center_z!=center_z) {
+        center_x=next_center_x; center_z=next_center_z;
         if(!build_region_mesh(&terrain,center_x,center_z)) { xsdk_log_write("chunk reload failed"); break; }
       }
     }
